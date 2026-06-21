@@ -65,7 +65,7 @@
 
         /* --- МОДАЛЬНОЕ ОКНО ЛИДЕРБОРДА --- */
         .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 100; backdrop-filter: blur(5px); }
-        .modal-content { background: #242424; border: 2px solid #fdd835; border-radius: 12px; padding: 30px; width: 700px; box-shadow: 0 10px 40px rgba(253, 216, 53, 0.2); max-height: 80vh; display: flex; flex-direction: column; }
+        .modal-content { background: #242424; border: 2px solid #fdd835; border-radius: 12px; padding: 30px; width: 750px; box-shadow: 0 10px 40px rgba(253, 216, 53, 0.2); max-height: 80vh; display: flex; flex-direction: column; }
         .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
         .modal-header h2 { margin: 0; color: #fdd835; text-transform: uppercase; }
         .close-btn { background: none; border: none; color: #fff; font-size: 24px; cursor: pointer; }
@@ -153,7 +153,6 @@
         </div>
     </div>
 
-    <!-- Модалка Лидерборда -->
     <div class="modal-overlay" id="leaderboardModal" onclick="closeLeaderboard(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
             <div class="modal-header">
@@ -167,6 +166,7 @@
                             <th style="width: 50px;">Место</th>
                             <th>Игрок</th>
                             <th>Режим</th>
+                            <th>Сторона</th>
                             <th>Скорость</th>
                             <th style="text-align: right;">Среднее время</th>
                             <th id="adminCol" style="display:none; width: 60px;">Удалить</th>
@@ -264,12 +264,12 @@
                 document.getElementById('modalTitle').innerText = '🏆 Зал славы';
             }
 
-            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Загрузка данных с сервера...</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Загрузка данных с сервера...</td></tr>`;
             let board = await getLeaderboard();
             tbody.innerHTML = '';
             
             if (board.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Пока пусто.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">Пока пусто.</td></tr>`;
                 return;
             }
 
@@ -277,21 +277,20 @@
                 let rankClass = index === 0 ? 'rank-1' : index === 1 ? 'rank-2' : index === 2 ? 'rank-3' : '';
                 let delBtn = isAdminMode ? `<td><button class="delete-col-btn" onclick="deleteScore('${entry.name}', '${entry.mode}')">X</button></td>` : '';
                 
-                // РАСШИФРОВЫВАЕМ РЕЖИМ И НАПРАВЛЕНИЕ ДЛЯ ОТОБРАЖЕНИЯ
+                // РАСШИФРОВКА РЕЖИМА И СТОРОНЫ ДЛЯ ТАБЛИЦЫ
                 let parts = entry.mode.split('_');
                 let baseMode = parts[0];
                 let dir = parts[1] || 'random'; 
                 let dirNames = { 'long': 'Лонг', 'short': 'Шорт', 'random': 'Случайно' };
                 
-                let modeText = baseMode === 'bounce' ? 'Отскок' : 'Снятие';
-                if (baseMode === 'bounce') {
-                    modeText += `<br><span style="font-size:12px; color:#888;">(${dirNames[dir]})</span>`;
-                }
+                let modeText = baseMode === 'bounce' ? 'Отскок от плотности' : 'Снятие плотности';
+                let sideText = baseMode === 'bounce' ? dirNames[dir] : '—';
 
                 tbody.innerHTML += `<tr class="${rankClass}">
                     <td>#${index + 1}</td>
                     <td>${entry.name} <span style="font-size:10px; color:#666">(${entry.date})</span></td>
                     <td>${modeText}</td>
+                    <td style="color: #fdd835;">${sideText}</td>
                     <td>${entry.speed} мс</td>
                     <td style="text-align: right;" class="time-col">${entry.avg} мс</td>
                     ${delBtn}
@@ -418,7 +417,7 @@
                 let streakAvg = Math.round(streakReactionTimes.reduce((a, b) => a + b, 0) / 10);
                 let playerName = document.getElementById('playerName').value.trim() || 'Аноним';
                 
-                // СКЛЕИВАЕМ РЕЖИМ И НАПРАВЛЕНИЕ ДЛЯ БАЗЫ ДАННЫХ
+                // СКЛЕИВАНИЕ РЕЖИМА И НАПРАВЛЕНИЯ ДЛЯ ОТПРАВКИ НА СЕРВЕР
                 let dbMode = config.mode + '_' + config.densityDirection;
                 saveToLeaderboard(playerName, dbMode, streakAvg);
                 
