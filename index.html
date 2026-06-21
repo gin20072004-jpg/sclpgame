@@ -1,568 +1,85 @@
 <!DOCTYPE html>
 <html lang="ru">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Тренажер Скальпера: PRO</title>
     <style>
-        body {
-            background-color: #1a1a1a;
-            color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-top: 20px;
-            user-select: none;
-            min-width: 1200px;
-            transition: background-color 0.1s;
-        }
+        body { background-color: #1a1a1a; color: #ffffff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; margin-top: 20px; user-select: none; min-width: 1200px; transition: background-color 0.1s; }
+        .info-panel { position: fixed; top: 50%; left: 30px; transform: translateY(-50%); font-family: monospace; font-weight: bold; background-color: rgba(30, 30, 30, 0.85); backdrop-filter: blur(5px); padding: 20px 25px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); line-height: 1.8; min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 20; }
+        .streak-display { color: #e040fb; font-size: 22px; margin-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 10px; }
+        .score-display { color: #fff; font-size: 20px; margin-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 10px; }
+        .score-display span { color: #4caf50; font-size: 26px; }
+        .current-time { color: #fdd835; font-size: 18px; }
+        .avg-time { color: #00bcd4; font-size: 18px; }
+        .best-time { color: #4caf50; font-size: 18px; }
+        .ping-display { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 18px; }
+        .ping-green { color: #00e676; } .ping-yellow { color: #ffb300; } .ping-red { color: #ff5252; }
+        .mistakes-display { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); font-size: 18px; color: #ff5252; }
+        .mistake-reason { color: #ffaaaa; font-size: 13px; font-weight: normal; margin-top: 5px; min-height: 20px; transition: opacity 0.5s; }
 
-        .info-panel {
-            position: fixed;
-            top: 50%;
-            left: 30px;
-            transform: translateY(-50%);
-            font-family: monospace;
-            font-weight: bold;
-            background-color: rgba(30, 30, 30, 0.85);
-            backdrop-filter: blur(5px);
-            padding: 20px 25px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            line-height: 1.8;
-            min-width: 220px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-            z-index: 20;
-        }
+        .settings-panel { position: fixed; top: 50%; right: 30px; transform: translateY(-50%); background-color: #242424; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 20px 25px; width: 480px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); box-sizing: border-box; z-index: 20; }
+        .settings-panel h3 { margin: 0 0 15px 0; font-size: 18px; text-align: center; color: #e0e0e0; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; align-items: center;}
+        
+        .leaderboard-btn { background: linear-gradient(180deg, #fbc02d, #f57f17); border: none; padding: 5px 10px; border-radius: 6px; color: #000; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+        .leaderboard-btn:hover { background: linear-gradient(180deg, #fff59d, #fbc02d); }
+        .admin-btn { background: linear-gradient(180deg, #ff5252, #d32f2f); border: none; padding: 5px 10px; border-radius: 6px; color: #fff; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.3); margin-right: 5px; display: none; }
 
-        .streak-display {
-            color: #e040fb;
-            font-size: 22px;
-            margin-bottom: 10px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-            padding-bottom: 10px;
-        }
+        .setting-item { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .setting-info { display: flex; flex-direction: column; gap: 2px; }
+        .setting-info label { font-size: 13px; font-weight: 600; color: #ddd; }
+        .setting-value { font-size: 12px; color: #4caf50; font-family: monospace; font-weight: bold; }
+        .name-input { background: #111; color: #00e676; border: 1px solid #555; padding: 6px 10px; border-radius: 6px; font-family: monospace; font-weight: bold; font-size: 14px; width: 160px; outline: none; text-align: right; }
+        
+        .range-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; width: 200px; }
+        .range-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+        .range-label { font-size: 11px; color: #888; width: 35px; text-align: right; font-family: monospace; }
+        input[type="range"] { -webkit-appearance: none; width: 100%; background: transparent; cursor: pointer; }
+        input[type="range"]::-webkit-slider-runnable-track { width: 100%; height: 4px; background: #444; border-radius: 2px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; height: 14px; width: 14px; border-radius: 50%; background: #4caf50; margin-top: -5px; }
 
-        .score-display {
-            color: #fff;
-            font-size: 20px;
-            margin-bottom: 10px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-            padding-bottom: 10px;
-        }
+        .custom-select { background: #333; color: #fff; border: 1px solid #555; padding: 6px 10px; border-radius: 6px; outline: none; font-size: 13px; cursor: pointer; width: 180px; }
+        .bind-btn { background: linear-gradient(180deg, #444, #333); color: #fff; border: 1px solid #555; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-family: monospace; font-size: 13px; min-width: 90px; }
+        .bind-btn.listening { background: linear-gradient(180deg, #fdd835, #fbc02d); color: #000; }
 
-        .score-display span {
-            color: #4caf50;
-            font-size: 26px;
-        }
-
-        .current-time {
-            color: #fdd835;
-            font-size: 18px;
-        }
-
-        .avg-time {
-            color: #00bcd4;
-            font-size: 18px;
-        }
-
-        .best-time {
-            color: #4caf50;
-            font-size: 18px;
-        }
-
-        .ping-display {
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            font-size: 18px;
-        }
-
-        .ping-green {
-            color: #00e676;
-        }
-
-        .ping-yellow {
-            color: #ffb300;
-        }
-
-        .ping-red {
-            color: #ff5252;
-        }
-
-        .mistakes-display {
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            font-size: 18px;
-            color: #ff5252;
-        }
-
-        .mistake-reason {
-            color: #ffaaaa;
-            font-size: 13px;
-            font-weight: normal;
-            margin-top: 5px;
-            min-height: 20px;
-            transition: opacity 0.5s;
-        }
-
-        .settings-panel {
-            position: fixed;
-            top: 50%;
-            right: 30px;
-            transform: translateY(-50%);
-            background-color: #242424;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            padding: 20px 25px;
-            width: 480px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-            box-sizing: border-box;
-            z-index: 20;
-        }
-
-        .settings-panel h3 {
-            margin: 0 0 15px 0;
-            font-size: 18px;
-            text-align: center;
-            color: #e0e0e0;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .leaderboard-btn {
-            background: linear-gradient(180deg, #fbc02d, #f57f17);
-            border: none;
-            padding: 5px 10px;
-            border-radius: 6px;
-            color: #000;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-        }
-
-        .leaderboard-btn:hover {
-            background: linear-gradient(180deg, #fff59d, #fbc02d);
-        }
-
-        .admin-btn {
-            background: linear-gradient(180deg, #ff5252, #d32f2f);
-            border: none;
-            padding: 5px 10px;
-            border-radius: 6px;
-            color: #fff;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-            margin-right: 5px;
-            display: none;
-        }
-
-        .setting-item {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 8px;
-            padding: 10px 14px;
-            margin-bottom: 8px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .setting-info {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .setting-info label {
-            font-size: 13px;
-            font-weight: 600;
-            color: #ddd;
-        }
-
-        .setting-value {
-            font-size: 12px;
-            color: #4caf50;
-            font-family: monospace;
-            font-weight: bold;
-        }
-
-        .name-input {
-            background: #111;
-            color: #00e676;
-            border: 1px solid #555;
-            padding: 6px 10px;
-            border-radius: 6px;
-            font-family: monospace;
-            font-weight: bold;
-            font-size: 14px;
-            width: 160px;
-            outline: none;
-            text-align: right;
-        }
-
-        .range-controls {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 8px;
-            width: 200px;
-        }
-
-        .range-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            width: 100%;
-        }
-
-        .range-label {
-            font-size: 11px;
-            color: #888;
-            width: 35px;
-            text-align: right;
-            font-family: monospace;
-        }
-
-        input[type="range"] {
-            -webkit-appearance: none;
-            width: 100%;
-            background: transparent;
-            cursor: pointer;
-        }
-
-        input[type="range"]::-webkit-slider-runnable-track {
-            width: 100%;
-            height: 4px;
-            background: #444;
-            border-radius: 2px;
-        }
-
-        input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            height: 14px;
-            width: 14px;
-            border-radius: 50%;
-            background: #4caf50;
-            margin-top: -5px;
-        }
-
-        .custom-select {
-            background: #333;
-            color: #fff;
-            border: 1px solid #555;
-            padding: 6px 10px;
-            border-radius: 6px;
-            outline: none;
-            font-size: 13px;
-            cursor: pointer;
-            width: 180px;
-        }
-
-        .bind-btn {
-            background: linear-gradient(180deg, #444, #333);
-            color: #fff;
-            border: 1px solid #555;
-            padding: 6px 14px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-family: monospace;
-            font-size: 13px;
-            min-width: 90px;
-        }
-
-        .bind-btn.listening {
-            background: linear-gradient(180deg, #fdd835, #fbc02d);
-            color: #000;
-        }
-
-        .workspace {
-            display: flex;
-            flex-direction: row;
-            align-items: flex-start;
-            position: relative;
-            margin-bottom: 50px;
-        }
-
-        #tapeCanvas {
-            margin-right: 5px;
-            background-color: transparent;
-        }
-
-        .order-book {
-            width: 190px;
-            background-color: #6e6e6e;
-            border: 1px solid #444;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.7);
-            display: flex;
-            flex-direction: column;
-            padding: 2px 0;
-            position: relative;
-            cursor: crosshair;
-        }
-
-        .row {
-            display: flex;
-            justify-content: space-between;
-            position: relative;
-            font-size: 15px;
-            color: #111;
-            height: 21px;
-            line-height: 21px;
-        }
-
-        .row:hover {
-            background-color: rgba(255, 255, 255, 0.1);
-        }
-
-        .vol-bg {
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            background-color: #d4d4d4;
-            z-index: 1;
-            transition: width 0.05s linear;
-        }
-
-        .volume,
-        .price {
-            position: relative;
-            z-index: 2;
-            padding: 0 5px;
-            pointer-events: none;
-        }
-
-        .volume {
-            font-weight: bold;
-        }
-
-        .price {
-            font-family: monospace;
-            text-align: right;
-            font-size: 16px;
-            font-weight: 600;
-        }
-
-        .limit-order-badge {
-            position: absolute;
-            left: 2px;
-            top: 2px;
-            bottom: 2px;
-            width: 32px;
-            font-size: 11px;
-            font-weight: bold;
-            color: white;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 3px;
-            z-index: 6;
-            pointer-events: none;
-        }
-
-        .limit-long {
-            background-color: #388e3c;
-        }
-
-        .limit-short {
-            background-color: #d32f2f;
-        }
-
-        .pnl-text {
-            position: absolute;
-            left: 42px;
-            top: 0;
-            bottom: 0;
-            z-index: 5;
-            font-weight: 900;
-            font-size: 20px;
-            pointer-events: none;
-            text-shadow: 0px 1px 4px rgba(0, 0, 0, 0.8);
-        }
-
-        .spread {
-            background-color: #909090;
-            border-top: 1px solid #555;
-            border-bottom: 1px solid #555;
-            color: #000;
-        }
-
-        .density-row {
-            background-color: rgba(255, 235, 59, 0.4) !important;
-        }
-
-        .density-row .vol-bg {
-            background-color: #fdd835;
-        }
-
-        .row::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            width: 0;
-            z-index: 3;
-        }
-
-        .position-profit-bg::before {
-            width: 30px;
-            background-color: rgba(76, 175, 80, 0.6);
-            border-right: 2px solid #4caf50;
-        }
-
-        .position-loss-bg::before {
-            width: 30px;
-            background-color: rgba(255, 82, 82, 0.6);
-            border-right: 2px solid #ff5252;
-        }
-
-        .entry-row-long {
-            border-left: 5px solid #4caf50;
-        }
-
-        .entry-row-short {
-            border-left: 5px solid #ff5252;
-        }
+        .workspace { display: flex; flex-direction: row; align-items: flex-start; position: relative; margin-bottom: 50px;}
+        #tapeCanvas { margin-right: 5px; background-color: transparent; }
+        .order-book { width: 190px; background-color: #6e6e6e; border: 1px solid #444; box-shadow: 0 4px 15px rgba(0,0,0,0.7); display: flex; flex-direction: column; padding: 2px 0; position: relative; cursor: crosshair; }
+        .row { display: flex; justify-content: space-between; position: relative; font-size: 15px; color: #111; height: 21px; line-height: 21px; }
+        .row:hover { background-color: rgba(255,255,255,0.1); } 
+        .vol-bg { position: absolute; left: 0; top: 0; bottom: 0; background-color: #d4d4d4; z-index: 1; transition: width 0.05s linear; }
+        .volume, .price { position: relative; z-index: 2; padding: 0 5px; pointer-events: none; }
+        .volume { font-weight: bold; }
+        .price { font-family: monospace; text-align: right; font-size: 16px; font-weight: 600;}
+        .limit-order-badge { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 32px; font-size: 11px; font-weight: bold; color: white; display: flex; align-items: center; justify-content: center; border-radius: 3px; z-index: 6; pointer-events: none;}
+        .limit-long { background-color: #388e3c; } .limit-short { background-color: #d32f2f; }
+        .pnl-text { position: absolute; left: 42px; top: 0; bottom: 0; z-index: 5; font-weight: 900; font-size: 20px; pointer-events: none; text-shadow: 0px 1px 4px rgba(0,0,0,0.8); }
+        .spread { background-color: #909090; border-top: 1px solid #555; border-bottom: 1px solid #555; color: #000; }
+        .density-row { background-color: rgba(255, 235, 59, 0.4) !important; }
+        .density-row .vol-bg { background-color: #fdd835; }
+        .row::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 0; z-index: 3; }
+        .position-profit-bg::before { width: 30px; background-color: rgba(76, 175, 80, 0.6); border-right: 2px solid #4caf50; }
+        .position-loss-bg::before { width: 30px; background-color: rgba(255, 82, 82, 0.6); border-right: 2px solid #ff5252; }
+        .entry-row-long { border-left: 5px solid #4caf50; }
+        .entry-row-short { border-left: 5px solid #ff5252; }
 
         /* --- МОДАЛЬНОЕ ОКНО ЛИДЕРБОРДА --- */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.85);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 100;
-            backdrop-filter: blur(5px);
-        }
-
-        .modal-content {
-            background: #242424;
-            border: 2px solid #fdd835;
-            border-radius: 12px;
-            padding: 30px;
-            width: 700px;
-            box-shadow: 0 10px 40px rgba(253, 216, 53, 0.2);
-            max-height: 80vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-
-        .modal-header h2 {
-            margin: 0;
-            color: #fdd835;
-            text-transform: uppercase;
-        }
-
-        .close-btn {
-            background: none;
-            border: none;
-            color: #fff;
-            font-size: 24px;
-            cursor: pointer;
-        }
-
-        .leaderboard-table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
-
-        .leaderboard-table th {
-            background: #333;
-            padding: 10px;
-            color: #aaa;
-            font-size: 14px;
-            text-transform: uppercase;
-        }
-
-        .leaderboard-table td {
-            padding: 10px;
-            border-bottom: 1px solid #444;
-            font-size: 16px;
-            font-weight: bold;
-        }
-
-        .rank-1 td {
-            color: #fdd835;
-        }
-
-        .rank-2 td {
-            color: #e0e0e0;
-        }
-
-        .rank-3 td {
-            color: #cd7f32;
-        }
-
-        .time-col {
-            color: #00bcd4;
-            font-family: monospace;
-            font-size: 18px;
-        }
-
-        .delete-col-btn {
-            background: #ff5252;
-            color: #fff;
-            border: none;
-            padding: 4px 8px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: bold;
-        }
-
-        .streak-popup {
-            position: fixed;
-            top: 20px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #4caf50;
-            color: white;
-            padding: 15px 30px;
-            border-radius: 8px;
-            font-size: 18px;
-            font-weight: bold;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
-            z-index: 200;
-            display: none;
-            text-align: center;
-            animation: slideDown 0.5s ease;
-        }
-
-        @keyframes slideDown {
-            from {
-                top: -50px;
-                opacity: 0;
-            }
-
-            to {
-                top: 20px;
-                opacity: 1;
-            }
-        }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 100; backdrop-filter: blur(5px); }
+        .modal-content { background: #242424; border: 2px solid #fdd835; border-radius: 12px; padding: 30px; width: 700px; box-shadow: 0 10px 40px rgba(253, 216, 53, 0.2); max-height: 80vh; display: flex; flex-direction: column; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h2 { margin: 0; color: #fdd835; text-transform: uppercase; }
+        .close-btn { background: none; border: none; color: #fff; font-size: 24px; cursor: pointer; }
+        .leaderboard-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .leaderboard-table th { background: #333; padding: 10px; color: #aaa; font-size: 14px; text-transform: uppercase;}
+        .leaderboard-table td { padding: 10px; border-bottom: 1px solid #444; font-size: 16px; font-weight: bold;}
+        .rank-1 td { color: #fdd835; } .rank-2 td { color: #e0e0e0; } .rank-3 td { color: #cd7f32; } 
+        .time-col { color: #00bcd4; font-family: monospace; font-size: 18px;}
+        .delete-col-btn { background: #ff5252; color: #fff; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        
+        .streak-popup { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #4caf50; color: white; padding: 15px 30px; border-radius: 8px; font-size: 18px; font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.5); z-index: 200; display: none; text-align: center; animation: slideDown 0.5s ease; }
+        @keyframes slideDown { from { top: -50px; opacity: 0; } to { top: 20px; opacity: 1; } }
     </style>
 </head>
-
 <body>
 
     <div class="streak-popup" id="streakPopup">🎉 Отлично! Серия 10/10 завершена. Результат в лидерборде!</div>
@@ -579,7 +96,7 @@
     </div>
 
     <div class="settings-panel">
-        <h3>Настройки
+        <h3>Настройки 
             <div>
                 <button class="admin-btn" id="adminBtn" onclick="openAdmin()">⚙️ Админ</button>
                 <button class="leaderboard-btn" onclick="openLeaderboard()">🏆 Лидерборд</button>
@@ -606,43 +123,27 @@
             </select>
         </div>
         <div class="setting-item">
-            <div class="setting-info"><label>Скорость ленты</label><span class="setting-value" id="speedLabel">50
-                    мс</span></div>
+            <div class="setting-info"><label>Скорость ленты</label><span class="setting-value" id="speedLabel">50 мс</span></div>
             <div class="range-controls" style="justify-content: center;">
-                <input type="range" id="speedSlider" min="10" max="200" value="50" step="5"
-                    oninput="updateSpeed(this.value)">
+                <input type="range" id="speedSlider" min="10" max="200" value="50" step="5" oninput="updateSpeed(this.value)">
             </div>
         </div>
         <div class="setting-item">
-            <div class="setting-info"><label id="delayTitle">Задержка движения</label><span class="setting-value"
-                    id="delayLabel">300 мс</span></div>
+            <div class="setting-info"><label id="delayTitle">Задержка движения</label><span class="setting-value" id="delayLabel">300 мс</span></div>
             <div class="range-controls" style="justify-content: center;">
-                <input type="range" id="delaySlider" min="0" max="2000" value="300" step="50"
-                    oninput="updateDelay(this.value)">
+                <input type="range" id="delaySlider" min="0" max="2000" value="300" step="50" oninput="updateDelay(this.value)">
             </div>
         </div>
         <div class="setting-item">
-            <div class="setting-info"><label>Диапазон Ping</label><span class="setting-value">Задержка входа</span>
-            </div>
+            <div class="setting-info"><label>Диапазон Ping</label><span class="setting-value">Задержка входа</span></div>
             <div class="range-controls">
-                <div class="range-row"><input type="range" id="minPingSlider" min="0" max="500" value="30" step="10"
-                        oninput="updatePingSettings()"><span class="range-label" id="minPingLabel">30</span></div>
-                <div class="range-row"><input type="range" id="maxPingSlider" min="0" max="1000" value="150" step="10"
-                        oninput="updatePingSettings()"><span class="range-label" id="maxPingLabel">150</span></div>
+                <div class="range-row"><input type="range" id="minPingSlider" min="0" max="500" value="30" step="10" oninput="updatePingSettings()"><span class="range-label" id="minPingLabel">30</span></div>
+                <div class="range-row"><input type="range" id="maxPingSlider" min="0" max="1000" value="150" step="10" oninput="updatePingSettings()"><span class="range-label" id="maxPingLabel">150</span></div>
             </div>
         </div>
-        <div class="setting-item">
-            <div class="setting-info"><label>Клавиша: ЛОНГ</label></div><button class="bind-btn" id="btn-long"
-                onclick="startBinding('long')">A</button>
-        </div>
-        <div class="setting-item">
-            <div class="setting-info"><label>Клавиша: ШОРТ</label></div><button class="bind-btn" id="btn-short"
-                onclick="startBinding('short')">S</button>
-        </div>
-        <div class="setting-item">
-            <div class="setting-info"><label>Клавиша: Закрыть сделку</label></div><button class="bind-btn" id="btn-exit"
-                onclick="startBinding('exit')">Control</button>
-        </div>
+        <div class="setting-item"><div class="setting-info"><label>Клавиша: ЛОНГ</label></div><button class="bind-btn" id="btn-long" onclick="startBinding('long')">A</button></div>
+        <div class="setting-item"><div class="setting-info"><label>Клавиша: ШОРТ</label></div><button class="bind-btn" id="btn-short" onclick="startBinding('short')">S</button></div>
+        <div class="setting-item"><div class="setting-info"><label>Клавиша: Закрыть сделку</label></div><button class="bind-btn" id="btn-exit" onclick="startBinding('exit')">Control</button></div>
     </div>
 
     <div class="workspace">
@@ -652,6 +153,7 @@
         </div>
     </div>
 
+    <!-- Модалка Лидерборда -->
     <div class="modal-overlay" id="leaderboardModal" onclick="closeLeaderboard(event)">
         <div class="modal-content" onclick="event.stopPropagation()">
             <div class="modal-header">
@@ -677,47 +179,46 @@
     </div>
 
     <script>
-        // ВЕРНУЛ ПРОПАВШИЕ НАСТРОЙКИ СТАКАНА
-        const ROWS_COUNT = 130;
-        const ROW_HEIGHT = 21;
+        const ROWS_COUNT = 130; 
+        const ROW_HEIGHT = 21; 
         const START_PRICE = 82160;
         const TICK_SIZE = 5;
         const UNIFORM_VOLUME = 5000;
         const TAPE_STEP_X = 4;
 
-        let config = {
-            mode: 'removal', densityDirection: 'random', tickSpeed: 50, movementDelay: 300,
-            minPing: 30, maxPing: 150, keys: { long: 'KeyA', short: 'KeyS', exit: 'ControlLeft' }
+        let config = { 
+            mode: 'removal', densityDirection: 'random', tickSpeed: 50, movementDelay: 300, 
+            minPing: 30, maxPing: 150, keys: { long: 'KeyA', short: 'KeyS', exit: 'ControlLeft' } 
         };
 
         const bookElement = document.getElementById('orderBook');
         const tapeCanvas = document.getElementById('tapeCanvas');
         const ctx = tapeCanvas.getContext('2d');
         const MAX_HISTORY_POINTS = Math.floor(tapeCanvas.width / TAPE_STEP_X);
-
+        
         let topPrice = START_PRICE; let currentPrice = START_PRICE - Math.floor(ROWS_COUNT / 2) * TICK_SIZE;
-        let densityPrice = null; let densitySide = null;
-
-        let expectedAction = null; let score = 0; let mistakesCount = 0;
-        let isRoundWon = false; let position = null; let isEntering = false; let isWaitingNextRound = false;
-        let myLimitOrder = null; let autoSpawnTimer = null; let gameLoopTimer = null; let densitySpawnTime = 0;
-
+        let densityPrice = null; let densitySide = null; 
+        
+        let expectedAction = null; let score = 0; let mistakesCount = 0; 
+        let isRoundWon = false; let position = null; let isEntering = false; let isWaitingNextRound = false; 
+        let myLimitOrder = null; let autoSpawnTimer = null; let gameLoopTimer = null; let densitySpawnTime = 0; 
+        
         let bestReactionTimeMs = Infinity; let totalReactionTimeMs = 0; let validReactionCount = 0;
         let currentStreakCount = 0; let streakReactionTimes = [];
-
-        let bindingAction = null; let isMoving = false; let isRemoved = false;
-        let removalTimeout = null; let movementTimeout = null; let nextRoundTimeout = null;
+        
+        let bindingAction = null; let isMoving = false; let isRemoved = false; 
+        let removalTimeout = null; let movementTimeout = null; let nextRoundTimeout = null; 
         let actionPhase = 0; let impulseTargetPrice = 0; let stallEndTime = 0;
         let priceHistory = [];
 
         // ССЫЛКА НА ТВОЙ СЕРВЕР RENDER
-        const API_BASE = 'https://ebat-t.onrender.com';
+        const API_BASE = 'https://ebat-t.onrender.com'; 
 
         let isAdminMode = false;
 
-        document.getElementById('playerName').addEventListener('input', function (e) {
+        document.getElementById('playerName').addEventListener('input', function(e) {
             let name = e.target.value.trim().toUpperCase();
-            if (name === 'ИЛЬЯ') {
+            if(name === 'ИЛЬЯ') {
                 document.getElementById('adminBtn').style.display = 'inline-block';
             } else {
                 document.getElementById('adminBtn').style.display = 'none';
@@ -741,7 +242,7 @@
         }
 
         async function deleteScore(targetName, targetMode) {
-            if (!confirm(`Точно удалить рекорд игрока ${targetName} (${targetMode})?`)) return;
+            if(!confirm(`Точно удалить рекорд игрока ${targetName}?`)) return;
             try {
                 await fetch(API_BASE + '/api/admin/delete', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -754,8 +255,8 @@
         async function renderLeaderboard() {
             let tbody = document.getElementById('leaderboardBody');
             let adminCol = document.getElementById('adminCol');
-
-            if (isAdminMode) {
+            
+            if(isAdminMode) {
                 adminCol.style.display = 'table-cell';
                 document.getElementById('modalTitle').innerText = '⚙️ Управление рекордами';
             } else {
@@ -766,7 +267,7 @@
             tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Загрузка данных с сервера...</td></tr>`;
             let board = await getLeaderboard();
             tbody.innerHTML = '';
-
+            
             if (board.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">Пока пусто.</td></tr>`;
                 return;
@@ -775,11 +276,22 @@
             board.forEach((entry, index) => {
                 let rankClass = index === 0 ? 'rank-1' : index === 1 ? 'rank-2' : index === 2 ? 'rank-3' : '';
                 let delBtn = isAdminMode ? `<td><button class="delete-col-btn" onclick="deleteScore('${entry.name}', '${entry.mode}')">X</button></td>` : '';
+                
+                // РАСШИФРОВЫВАЕМ РЕЖИМ И НАПРАВЛЕНИЕ ДЛЯ ОТОБРАЖЕНИЯ
+                let parts = entry.mode.split('_');
+                let baseMode = parts[0];
+                let dir = parts[1] || 'random'; 
+                let dirNames = { 'long': 'Лонг', 'short': 'Шорт', 'random': 'Случайно' };
+                
+                let modeText = baseMode === 'bounce' ? 'Отскок' : 'Снятие';
+                if (baseMode === 'bounce') {
+                    modeText += `<br><span style="font-size:12px; color:#888;">(${dirNames[dir]})</span>`;
+                }
 
                 tbody.innerHTML += `<tr class="${rankClass}">
                     <td>#${index + 1}</td>
                     <td>${entry.name} <span style="font-size:10px; color:#666">(${entry.date})</span></td>
-                    <td>${entry.mode === 'bounce' ? 'Отскок' : 'Снятие'}</td>
+                    <td>${modeText}</td>
                     <td>${entry.speed} мс</td>
                     <td style="text-align: right;" class="time-col">${entry.avg} мс</td>
                     ${delBtn}
@@ -807,31 +319,31 @@
         function initBook() {
             bookElement.innerHTML = '';
             for (let i = 0; i < ROWS_COUNT; i++) {
-                let rowDiv = document.createElement('div'); rowDiv.id = `row-${i}`;
+                let rowDiv = document.createElement('div'); rowDiv.id = `row-${i}`; 
                 rowDiv.innerHTML = `<div class="vol-bg" style="width: 0%;"></div><div class="limit-order-badge" style="display:none;">10K</div><div class="volume"></div><div class="pnl-text"></div><div class="price"></div>`;
                 bookElement.appendChild(rowDiv);
             }
             tapeCanvas.height = (ROWS_COUNT * ROW_HEIGHT) + 4; resetTapeHistory();
         }
 
-        function resetTapeHistory() { priceHistory = []; for (let i = 0; i < MAX_HISTORY_POINTS; i++) priceHistory.push(currentPrice); drawTape(); }
+        function resetTapeHistory() { priceHistory = []; for(let i = 0; i < MAX_HISTORY_POINTS; i++) priceHistory.push(currentPrice); drawTape(); }
 
         function updateVisuals() {
             for (let i = 0; i < ROWS_COUNT; i++) {
                 let p = topPrice - i * TICK_SIZE; let rowDiv = document.getElementById(`row-${i}`);
-                let isDensity = (p === densityPrice);
+                let isDensity = (p === densityPrice); 
                 rowDiv.querySelector('.vol-bg').style.width = (isDensity ? 100 : Math.min(((isDensity ? 100000 : UNIFORM_VOLUME) / 50000) * 100, 100)) + '%';
                 rowDiv.querySelector('.volume').innerText = isDensity ? '100K' : '5K';
                 rowDiv.querySelector('.price').innerText = (p / 10000).toFixed(4);
             }
-            updateDynamicClasses();
+            updateDynamicClasses(); 
         }
 
         function updateDynamicClasses() {
             for (let i = 0; i < ROWS_COUNT; i++) {
                 let p = topPrice - i * TICK_SIZE; let rowDiv = document.getElementById(`row-${i}`);
                 let classes = 'row'; if (p === densityPrice) classes += ' density-row'; if (p === currentPrice) classes += ' spread';
-
+                
                 let limitBadge = rowDiv.querySelector('.limit-order-badge');
                 if (myLimitOrder && myLimitOrder.price === p && !isRoundWon && !isEntering && !isWaitingNextRound) { limitBadge.style.display = 'flex'; limitBadge.className = 'limit-order-badge ' + (myLimitOrder.type === 'long' ? 'limit-long' : 'limit-short'); } else { limitBadge.style.display = 'none'; }
 
@@ -882,7 +394,7 @@
 
         function startNewRoundInternal() {
             isWaitingNextRound = false; isRoundWon = false; isEntering = false; isMoving = false; isRemoved = false; actionPhase = 0;
-            densityPrice = null; expectedAction = null; position = null; densitySide = null; myLimitOrder = null;
+            densityPrice = null; expectedAction = null; position = null; densitySide = null; myLimitOrder = null; 
             topPrice = START_PRICE; currentPrice = START_PRICE - Math.floor(ROWS_COUNT / 2) * TICK_SIZE;
             document.getElementById('pingDisplay').innerText = `Ping: -- мс`; document.getElementById('pingDisplay').className = 'ping-display';
             clearAllTimeouts(); resetTapeHistory(); updateVisuals();
@@ -905,7 +417,11 @@
             if (currentStreakCount === 10) {
                 let streakAvg = Math.round(streakReactionTimes.reduce((a, b) => a + b, 0) / 10);
                 let playerName = document.getElementById('playerName').value.trim() || 'Аноним';
-                saveToLeaderboard(playerName, config.mode, streakAvg);
+                
+                // СКЛЕИВАЕМ РЕЖИМ И НАПРАВЛЕНИЕ ДЛЯ БАЗЫ ДАННЫХ
+                let dbMode = config.mode + '_' + config.densityDirection;
+                saveToLeaderboard(playerName, dbMode, streakAvg);
+                
                 let popup = document.getElementById('streakPopup'); popup.innerHTML = `🎉 Отлично, ${playerName}! Серия 10/10 завершена.<br>Среднее время: <b>${streakAvg} мс</b> записано в лидерборд!`; popup.style.display = 'block'; setTimeout(() => { popup.style.display = 'none'; }, 4000);
                 resetStreak();
             }
@@ -921,28 +437,28 @@
                     if (reactionTimeMs < bestReactionTimeMs) { bestReactionTimeMs = reactionTimeMs; document.getElementById('bestReaction').innerText = `Лучшая: ${bestReactionTimeMs} мс`; }
                     validReactionCount++; totalReactionTimeMs += reactionTimeMs; document.getElementById('avgReaction').innerText = `Средняя: ${Math.round(totalReactionTimeMs / validReactionCount)} мс`;
                     handleSuccessfulStreak(reactionTimeMs);
-                    score++; document.getElementById('scoreValueUI').innerText = score; isRoundWon = true; isEntering = false; position = { entryPrice: currentPrice, type: actionPressed }; updateDynamicClasses();
+                    score++; document.getElementById('scoreValueUI').innerText = score; isRoundWon = true; isEntering = false; position = { entryPrice: currentPrice, type: actionPressed }; updateDynamicClasses(); 
                 }, ping);
             } else { endGame(`Ошибка! Надо было входить в ${expectedAction === 'short' ? 'ШОРТ' : 'ЛОНГ'}.`); }
         }
 
-        document.addEventListener('keydown', function (event) {
+        document.addEventListener('keydown', function(event) {
             if (bindingAction) { event.preventDefault(); config.keys[bindingAction] = event.code; document.getElementById(`btn-${bindingAction}`).classList.remove('listening'); document.getElementById(`btn-${bindingAction}`).innerText = formatKeyName(event.code); bindingAction = null; return; }
-            if (isWaitingNextRound) return;
+            if (isWaitingNextRound) return; 
             if (event.code === 'Space' && !isRoundWon && !isEntering) { event.preventDefault(); if (myLimitOrder) { myLimitOrder = null; updateDynamicClasses(); } return; }
             if (event.code === config.keys.exit || (config.keys.exit.includes('Control') && event.key === 'Control')) { if (myLimitOrder && !isRoundWon && !isEntering) { myLimitOrder = null; updateDynamicClasses(); } else if (isRoundWon) { event.preventDefault(); closePosition(); } return; }
             if (isRoundWon && !isEntering) { let actionPressed = event.code === config.keys.long ? 'long' : event.code === config.keys.short ? 'short' : null; if (actionPressed && actionPressed !== position.type) { event.preventDefault(); closePosition(); } return; }
-            if (isEntering) return;
-            let actionPressed = event.code === config.keys.long ? 'long' : event.code === config.keys.short ? 'short' : null;
+            if (isEntering) return; 
+            let actionPressed = event.code === config.keys.long ? 'long' : event.code === config.keys.short ? 'short' : null;  
             if (actionPressed) { event.preventDefault(); executeTradeAction(actionPressed, performance.now()); }
         });
 
-        bookElement.addEventListener('mousedown', function (event) {
+        bookElement.addEventListener('mousedown', function(event) {
             if (isEntering || isWaitingNextRound) return;
             let rowDiv = event.target.closest('.row'); if (!rowDiv) return;
             let clickedPrice = topPrice - parseInt(rowDiv.id.replace('row-', '')) * TICK_SIZE; let pressTime = performance.now();
             if (isRoundWon) { if (event.button === 0 && position.type === 'short' && clickedPrice >= currentPrice) closePosition(); else if (event.button === 2 && position.type === 'long' && clickedPrice <= currentPrice) closePosition(); return; }
-            if (event.button === 0) { if (clickedPrice >= currentPrice) executeTradeAction('long', pressTime); else { myLimitOrder = { price: clickedPrice, type: 'long', pressTime: pressTime }; updateDynamicClasses(); } }
+            if (event.button === 0) { if (clickedPrice >= currentPrice) executeTradeAction('long', pressTime); else { myLimitOrder = { price: clickedPrice, type: 'long', pressTime: pressTime }; updateDynamicClasses(); } } 
             else if (event.button === 2) { if (clickedPrice <= currentPrice) executeTradeAction('short', pressTime); else { myLimitOrder = { price: clickedPrice, type: 'short', pressTime: pressTime }; updateDynamicClasses(); } }
         });
 
@@ -951,27 +467,27 @@
             let bias = 0;
             if (config.mode === 'bounce') {
                 if (densityPrice !== null && isMoving) {
-                    if (actionPhase === 1) { bias = (densitySide === 'top') ? -0.95 : 0.95; if ((densitySide === 'top' && currentPrice <= impulseTargetPrice) || (densitySide === 'bottom' && currentPrice >= impulseTargetPrice)) { actionPhase = 2; stallEndTime = performance.now() + Math.floor(Math.random() * 500) + 500; } }
-                    else if (actionPhase === 2) { if (currentPrice > impulseTargetPrice + TICK_SIZE * 2) bias = -0.9; else if (currentPrice < impulseTargetPrice - TICK_SIZE * 2) bias = 0.9; else bias = 0; if (performance.now() > stallEndTime) actionPhase = 3; }
+                    if (actionPhase === 1) { bias = (densitySide === 'top') ? -0.95 : 0.95; if ((densitySide === 'top' && currentPrice <= impulseTargetPrice) || (densitySide === 'bottom' && currentPrice >= impulseTargetPrice)) { actionPhase = 2; stallEndTime = performance.now() + Math.floor(Math.random() * 500) + 500; } } 
+                    else if (actionPhase === 2) { if (currentPrice > impulseTargetPrice + TICK_SIZE * 2) bias = -0.9; else if (currentPrice < impulseTargetPrice - TICK_SIZE * 2) bias = 0.9; else bias = 0; if (performance.now() > stallEndTime) actionPhase = 3; } 
                     else if (actionPhase === 3) { bias = (densitySide === 'top') ? 0.6 : -0.6; }
                 }
             } else if (config.mode === 'removal') {
                 if (isRemoved && isMoving) {
-                    if (actionPhase === 1) { bias = (densitySide === 'top') ? 0.95 : -0.95; if ((densitySide === 'top' && currentPrice >= impulseTargetPrice) || (densitySide === 'bottom' && currentPrice <= impulseTargetPrice)) { actionPhase = 2; stallEndTime = performance.now() + Math.floor(Math.random() * 500) + 500; } }
-                    else if (actionPhase === 2) { if (currentPrice > impulseTargetPrice + TICK_SIZE * 2) bias = -0.9; else if (currentPrice < impulseTargetPrice - TICK_SIZE * 2) bias = 0.9; else bias = 0; if (performance.now() > stallEndTime) actionPhase = 3; }
+                    if (actionPhase === 1) { bias = (densitySide === 'top') ? 0.95 : -0.95; if ((densitySide === 'top' && currentPrice >= impulseTargetPrice) || (densitySide === 'bottom' && currentPrice <= impulseTargetPrice)) { actionPhase = 2; stallEndTime = performance.now() + Math.floor(Math.random() * 500) + 500; } } 
+                    else if (actionPhase === 2) { if (currentPrice > impulseTargetPrice + TICK_SIZE * 2) bias = -0.9; else if (currentPrice < impulseTargetPrice - TICK_SIZE * 2) bias = 0.9; else bias = 0; if (performance.now() > stallEndTime) actionPhase = 3; } 
                     else if (actionPhase === 3) { bias = (densitySide === 'top') ? -0.9 : 0.9; }
                 } else if (densityPrice !== null && !isRemoved) {
                     let distToDensity = Math.abs(densityPrice - currentPrice) / TICK_SIZE;
-                    if (densitySide === 'top') { if (distToDensity <= 3) bias = -0.6; else if (distToDensity >= 15) bias = 0.6; else bias = 0; }
+                    if (densitySide === 'top') { if (distToDensity <= 3) bias = -0.6; else if (distToDensity >= 15) bias = 0.6; else bias = 0; } 
                     else { if (distToDensity <= 3) bias = 0.6; else if (distToDensity >= 15) bias = -0.6; else bias = 0; }
-                }
+                } 
             }
             let rand = (Math.random() * 2 - 1) + bias; let prevPrice = currentPrice; let prevTop = topPrice;
             if (rand > 0.3) currentPrice += TICK_SIZE; else if (rand < -0.3) currentPrice -= TICK_SIZE;
             if (densityPrice !== null) { if (densitySide === 'top' && currentPrice >= densityPrice) currentPrice = densityPrice - TICK_SIZE; else if (densitySide === 'bottom' && currentPrice <= densityPrice) currentPrice = densityPrice + TICK_SIZE; }
             priceHistory.push(currentPrice); if (priceHistory.length > MAX_HISTORY_POINTS) priceHistory.shift();
 
-            if (isRoundWon || isEntering || isWaitingNextRound) { const SCROLL_MARGIN = 20; while (currentPrice >= topPrice - SCROLL_MARGIN * TICK_SIZE) topPrice += TICK_SIZE; while (currentPrice <= topPrice - (ROWS_COUNT - SCROLL_MARGIN) * TICK_SIZE) topPrice -= TICK_SIZE; }
+            if (isRoundWon || isEntering || isWaitingNextRound) { const SCROLL_MARGIN = 20; while (currentPrice >= topPrice - SCROLL_MARGIN * TICK_SIZE) topPrice += TICK_SIZE; while (currentPrice <= topPrice - (ROWS_COUNT - SCROLL_MARGIN) * TICK_SIZE) topPrice -= TICK_SIZE; } 
             else { const LOSE_MARGIN = 5; if (currentPrice >= topPrice - LOSE_MARGIN * TICK_SIZE || currentPrice <= topPrice - (ROWS_COUNT - LOSE_MARGIN) * TICK_SIZE) { endGame("Упустил движение! Выбило по стопу."); return; } }
             if (topPrice !== prevTop) updateVisuals(); else if (currentPrice !== prevPrice) updateDynamicClasses(); drawTape();
         }
@@ -979,5 +495,4 @@
         updatePingSettings(); initBook(); updateVisuals(); document.getElementById('gameModeSelect').value = 'removal'; startNewRoundInternal();
     </script>
 </body>
-
 </html>
