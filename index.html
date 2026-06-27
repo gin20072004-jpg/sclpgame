@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Тренажер Скальпера: PRO</title>
+    <title>Тренажер Скальпера: PRO (240Hz Edition)</title>
     <style>
         body { background-color: #1a1a1a; color: #ffffff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; margin-top: 20px; user-select: none; min-width: 1200px; transition: background-color 0.1s; }
         .info-panel { position: fixed; top: 50%; left: 30px; transform: translateY(-50%); font-family: monospace; font-weight: bold; background-color: rgba(30, 30, 30, 0.85); backdrop-filter: blur(5px); padding: 20px 25px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.1); line-height: 1.8; min-width: 220px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 20; }
@@ -47,7 +47,8 @@
         .order-book { width: 190px; background-color: #6e6e6e; border: 1px solid #444; box-shadow: 0 4px 15px rgba(0,0,0,0.7); display: flex; flex-direction: column; padding: 2px 0; position: relative; cursor: crosshair; }
         .row { display: flex; justify-content: space-between; position: relative; font-size: 15px; color: #111; height: 21px; line-height: 21px; }
         .row:hover { background-color: rgba(255,255,255,0.1); } 
-        .vol-bg { position: absolute; left: 0; top: 0; bottom: 0; background-color: #d4d4d4; z-index: 1; transition: width 0.05s linear; }
+        /* Ускорено с 0.05s до 0.02s для матриц 144-240Hz */
+        .vol-bg { position: absolute; left: 0; top: 0; bottom: 0; background-color: #d4d4d4; z-index: 1; transition: width 0.02s linear; }
         .volume, .price { position: relative; z-index: 2; padding: 0 5px; pointer-events: none; }
         .volume { font-weight: bold; }
         .price { font-family: monospace; text-align: right; font-size: 16px; font-weight: 600;}
@@ -125,7 +126,8 @@
         <div class="setting-item">
             <div class="setting-info"><label>Скорость ленты</label><span class="setting-value" id="speedLabel">50 мс</span></div>
             <div class="range-controls" style="justify-content: center;">
-                <input type="range" id="speedSlider" min="10" max="200" value="50" step="5" oninput="updateSpeed(this.value)">
+                <!-- МИНИМУМ СТАЛ 4 МС (250 FPS) -->
+                <input type="range" id="speedSlider" min="4" max="200" value="50" step="2" oninput="updateSpeed(this.value)">
             </div>
         </div>
         <div class="setting-item">
@@ -201,7 +203,7 @@
         
         let expectedAction = null; let score = 0; let mistakesCount = 0; 
         let isRoundWon = false; let position = null; let isEntering = false; let isWaitingNextRound = false; 
-        let myLimitOrder = null; let autoSpawnTimer = null; let gameLoopTimer = null; let densitySpawnTime = 0; 
+        let myLimitOrder = null; let autoSpawnTimer = null; let densitySpawnTime = 0; 
         
         let bestReactionTimeMs = Infinity; let totalReactionTimeMs = 0; let validReactionCount = 0;
         let currentStreakCount = 0; let streakReactionTimes = [];
@@ -211,7 +213,10 @@
         let actionPhase = 0; let impulseTargetPrice = 0; let stallEndTime = 0;
         let priceHistory = [];
 
-        // ССЫЛКА НА ТВОЙ СЕРВЕР RENDER
+        // ПЕРЕМЕННЫЕ ДЛЯ СИНХРОНИЗАЦИИ С МОНИТОРОМ (240Hz)
+        let rAF_ID = null;
+        let lastFrameTime = 0;
+
         const API_BASE = 'https://ebat-t.onrender.com'; 
 
         let isAdminMode = false;
@@ -277,7 +282,6 @@
                 let rankClass = index === 0 ? 'rank-1' : index === 1 ? 'rank-2' : index === 2 ? 'rank-3' : '';
                 let delBtn = isAdminMode ? `<td><button class="delete-col-btn" onclick="deleteScore('${entry.name}', '${entry.mode}')">X</button></td>` : '';
                 
-                // РАСШИФРОВКА РЕЖИМА И СТОРОНЫ ДЛЯ ТАБЛИЦЫ
                 let parts = entry.mode.split('_');
                 let baseMode = parts[0];
                 let dir = parts[1] || 'random'; 
@@ -306,7 +310,13 @@
         function formatKeyName(code) { return code.replace('Key', '').replace('Digit', '').replace('Left', '').replace('Right', ''); }
         function updateGameMode(val) { config.mode = val; document.getElementById('delayTitle').innerText = val === 'bounce' ? 'Задержка отскока' : 'Задержка после снятия'; resetStats(); startNewRoundInternal(); }
         function updateDensityDirection(val) { config.densityDirection = val; }
-        function updateSpeed(val) { config.tickSpeed = parseInt(val); document.getElementById('speedLabel').innerText = val + ' мс'; clearInterval(gameLoopTimer); gameLoopTimer = setInterval(tick, config.tickSpeed); }
+        
+        // Изменено для работы с requestAnimationFrame
+        function updateSpeed(val) { 
+            config.tickSpeed = parseInt(val); 
+            document.getElementById('speedLabel').innerText = val + ' мс'; 
+        }
+        
         function updateDelay(val) { config.movementDelay = parseInt(val); document.getElementById('delayLabel').innerText = val + ' мс'; }
         function updatePingSettings() { let minVal = parseInt(document.getElementById('minPingSlider').value); let maxVal = parseInt(document.getElementById('maxPingSlider').value); if (minVal > maxVal) { maxVal = minVal; document.getElementById('maxPingSlider').value = maxVal; } config.minPing = minVal; config.maxPing = maxVal; document.getElementById('minPingLabel').innerText = minVal; document.getElementById('maxPingLabel').innerText = maxVal; }
         function renderPingDisplay(pingValue) { let pd = document.getElementById('pingDisplay'); pd.innerText = `Ping: ${pingValue} мс`; pd.className = 'ping-display'; if (pingValue <= 60) pd.classList.add('ping-green'); else if (pingValue <= 180) pd.classList.add('ping-yellow'); else pd.classList.add('ping-red'); }
@@ -388,7 +398,14 @@
             }
         }
 
-        function clearAllTimeouts() { clearTimeout(autoSpawnTimer); clearInterval(gameLoopTimer); clearTimeout(removalTimeout); clearTimeout(movementTimeout); clearTimeout(nextRoundTimeout); }
+        function clearAllTimeouts() { 
+            clearTimeout(autoSpawnTimer); 
+            cancelAnimationFrame(rAF_ID); // Отменяем рендер при остановке
+            clearTimeout(removalTimeout); 
+            clearTimeout(movementTimeout); 
+            clearTimeout(nextRoundTimeout); 
+        }
+        
         function resetStreak() { currentStreakCount = 0; streakReactionTimes = []; document.getElementById('streakDisplay').innerText = `Серия: 0/10`; document.getElementById('streakDisplay').style.color = '#e040fb'; }
 
         function startNewRoundInternal() {
@@ -396,8 +413,28 @@
             densityPrice = null; expectedAction = null; position = null; densitySide = null; myLimitOrder = null; 
             topPrice = START_PRICE; currentPrice = START_PRICE - Math.floor(ROWS_COUNT / 2) * TICK_SIZE;
             document.getElementById('pingDisplay').innerText = `Ping: -- мс`; document.getElementById('pingDisplay').className = 'ping-display';
-            clearAllTimeouts(); resetTapeHistory(); updateVisuals();
-            gameLoopTimer = setInterval(tick, config.tickSpeed); autoSpawnTimer = setTimeout(spawnRandomDensity, Math.random() * 1000 + 500);
+            
+            clearAllTimeouts(); 
+            resetTapeHistory(); 
+            updateVisuals();
+            
+            // ЗАПУСК ИГРОВОГО ЦИКЛА С ПРИВЯЗКОЙ К ГЕРЦОВКЕ МОНИТОРА
+            lastFrameTime = performance.now();
+            rAF_ID = requestAnimationFrame(gameLoop); 
+            
+            autoSpawnTimer = setTimeout(spawnRandomDensity, Math.random() * 1000 + 500);
+        }
+
+        // НОВЫЙ ИГРОВОЙ ЦИКЛ (ЗАМЕНИЛ SET_INTERVAL)
+        function gameLoop(timestamp) {
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            let deltaTime = timestamp - lastFrameTime;
+
+            if (deltaTime >= config.tickSpeed) {
+                tick();
+                lastFrameTime = timestamp - (deltaTime % config.tickSpeed);
+            }
+            rAF_ID = requestAnimationFrame(gameLoop);
         }
 
         function closePosition() { if (isWaitingNextRound) return; isWaitingNextRound = true; position = null; myLimitOrder = null; updateDynamicClasses(); nextRoundTimeout = setTimeout(() => { startNewRoundInternal(); }, 1000); }
@@ -417,7 +454,6 @@
                 let streakAvg = Math.round(streakReactionTimes.reduce((a, b) => a + b, 0) / 10);
                 let playerName = document.getElementById('playerName').value.trim() || 'Аноним';
                 
-                // СКЛЕИВАНИЕ РЕЖИМА И НАПРАВЛЕНИЯ ДЛЯ ОТПРАВКИ НА СЕРВЕР
                 let dbMode = config.mode + '_' + config.densityDirection;
                 saveToLeaderboard(playerName, dbMode, streakAvg);
                 
